@@ -46,3 +46,12 @@ test('buckets default to zero for missing cacheWrite', () => {
   const record = toRecord('s', { ...entry, buckets: emptyBuckets() });
   assert.equal(record.buckets.cacheWrite, 0);
 });
+
+test('a line missing turn, step or reasoningTokens is rejected instead of aggregated as empty', () => {
+  const good = toRecord('s', entry);
+  for (const key of ['turn', 'step', 'reasoningTokens'] as const) {
+    const broken: Record<string, unknown> = { ...good };
+    delete broken[key];
+    assert.equal(parseRecordLine(JSON.stringify(broken)), null, `missing ${key} must be skipped`);
+  }
+});

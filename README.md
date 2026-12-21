@@ -3,7 +3,7 @@
 > 🧩 **dsh 插件家族**（22 件）：总目录 **[dsh-plugin-family](https://github.com/121212165/dsh-plugin-family)** ｜ 明星插件：**[ide-hub](https://github.com/121212165/dsh-plugin-ide-hub)** 跨 IDE 统一管理 · **[task-forge](https://github.com/121212165/dsh-plugin-task-forge)** 跨窗口无损交接 · **[quota](https://github.com/121212165/dsh-plugin-quota)** 实时用量仪表
 
 
-**EN** · Bills every model call into a monthly JSONL cost ledger — token buckets (uncached input / cache read / cache write / output), off-peak dates, per-currency isolation — then `/ledger` prints month tables and `/ledger-export` writes CSV. Anything without a price row is dropped rather than guessed, so a missing price can never silently mis-state a total. · 30 `node --test` green · **not yet live-mounted in a running dsh**.
+**EN** · Bills every model call into a monthly JSONL cost ledger — token buckets (uncached input / cache read / cache write / output), off-peak dates, per-currency isolation — then `/ledger` prints month tables and `/ledger-export` writes CSV. Anything without a price row is dropped rather than guessed, so a missing price can never silently mis-state a total. · 46 `node --test` green · **live-mounted and verified in dsh 0.2.2-rc.1** (commands, `ledger_query` and monthly JSONL writes).
 
 DeepSeek Harness (dsh) 插件：把每一次有价目的模型调用记进持久台账，出月度汇总、CSV 导出，并让 agent 能回答"这个月花了多少钱"。
 
@@ -19,7 +19,7 @@ price-aware（[dsh-plugin-price-aware](https://github.com/121212165/dsh-plugin-p
 
 ## 安装
 
-三步，实测于 `@deepseek-ai/dsh@0.1.7-alpha.1`（需 `pnpm` 在 PATH 上）：
+三步，实测于 `@deepseek-ai/dsh@0.2.2-rc.1`（需 `pnpm` 在 PATH 上）：
 
 ```sh
 # ① 装进 profile：dsh plugin 把参数原样转发给 pnpm，git 包会自动跑 prepare 构建 lib/
@@ -70,10 +70,10 @@ dsh plugin --profile web add github:121212165/dsh-plugin-cost-ledger
 
 ## 验证状态
 
-- `tsc --noEmit` 通过；`node --test` 37 个测试全绿（30 纯函数：记账解析、容错、月聚合、跨月边界、多币种隔离、CSV 转义、store 读写、报告渲染、配置校验；7 个装配层集成测试：真实 apply() 挂 mock ctx，真实 usage 事件驱动 session/event 监听器进真临时台账，/ledger 月报、/ledger-export CSV、ledger_query、accounting 双模式、无价模型容错）。
+- `tsc --noEmit` 通过；`node --test` 46 个测试全绿（34 纯函数：记账解析与损坏行校验、容错、月聚合、跨月边界、多币种隔离、CSV 转义与公式注入防护、`~` 展开、store 读写、报告渲染、配置校验；8 个装配层集成测试：真实 apply() 挂 mock ctx，真实 usage 事件驱动 session/event 监听器进真临时台账，/ledger 月报、/ledger-export CSV、ledger_query、accounting 双模式、无价模型容错、文件系统失败返回友好错误）。
 > 装配层测试 harness 借鉴 dsh-auto-review（222★，PerryLink）的 mountHarness 方法论，node:test 版实现来自 [dsh-plugin-task-forge](https://github.com/121212165/dsh-plugin-task-forge)（本家族首个装配层覆盖的插件）。
 
-- **未在运行中的 dsh 里 live mount 验证**。事件面（`agent/request`、`session/event`、`session/disposed`）与 price-aware 使用并验证过的完全一致，但 `commands`/`tools` 的实际注册结果需要在真实 dsh 里确认。
+- **已在真实 dsh 0.2.2-rc.1 中 live mount 验证**（2026-12-21）：真实 profile 启动、`/ledger`、`/ledger-export`、`ledger_query` 与 `assistant/message` usage 落盘均通过。注意：插件模块只通过运行期 `ctx.provide('pricing-catalog', catalog)` 提供服务，不要在模块顶层同时导出静态 `provide = ['pricing-catalog']`——两者重复声明在 dsh 0.2.2-rc.1 下会导致 profile 启动挂死。
 
 ## 已知边界
 

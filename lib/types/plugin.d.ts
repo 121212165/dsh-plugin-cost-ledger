@@ -19,9 +19,14 @@ export declare const name = "cost-ledger";
  * catalog to siblings via cordis `provide` — a profile that also mounts
  * price-aware resolves its unknown models against this sheet without extra
  * configuration (single direction, per plan 2.3).
+ *
+ * Do NOT export a static `provide = ['pricing-catalog']` metadata array here:
+ * combined with the runtime `ctx.provide(...)` below it makes the whole host
+ * hang during profile boot on dsh 0.2.2-rc.1 before any HTTP request is served
+ * (removing either side boots; runtime `ctx.provide` alone is sufficient for
+ * cordis 4 and live-verified).
  */
 export declare const inject: string[];
-export declare const provide: string[];
 export interface Config extends CostLedgerConfig {
 }
 export declare const Config: Schema<Schemastery.ObjectS<NoInfer<{

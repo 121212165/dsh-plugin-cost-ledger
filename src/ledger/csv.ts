@@ -17,9 +17,11 @@ const HEADER = [
 ] as const;
 
 function csvField(value: string): string {
-  // only quotes, commas, newlines and the leading BOM-zero-width space need quoting;
-  // anything else goes through verbatim so spreadsheets see plain numbers
-  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+  // Spreadsheet formula injection guard: a cell starting with = + - @ or a
+  // control character is prefixed with an apostrophe so Excel/Calc treats it
+  // as text instead of evaluating it. Then quote only when CSV syntax needs it.
+  const guarded = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return /[",\r\n]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;
 }
 
 export function toCsv(records: LedgerRecord[]): string {

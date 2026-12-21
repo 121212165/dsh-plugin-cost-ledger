@@ -6,7 +6,9 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { makeHarness, type Harness } from './harness.ts';
 
@@ -106,4 +108,30 @@ test('a listener append failure does not break the loop (bad usage tolerated)', 
   harness.emitUsage('session-abc123', 'deepseek-flash', { inputTokens: Number.NaN });
   const report = (await harness.command('ledger').handler({})).text;
   assert.equal(typeof report, 'string');
+});
+
+test('filesystem failures in /ledger and /ledger-export return error results, not raw exceptions', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cost-ledger-blocked-'));
+  const blocked = join(dir, 'blocked');
+  writeFileSync(blocked, 'not a directory', 'utf8');
+
+  const badData = makeHarness();
+  await badData.apply({ dataDir: blocked });
+  const ledger = await badData.command('ledger').handler({});
+  assert.equal(ledger.kind, 'error');
+  assert.match(ledger.text, /读取台账失败/);
+  assert.match(ledger.text, /不是目录/);
+  const exportBadData = await badData.command('ledger-export').handler({ rawInput: '2026-09' });
+  assert.equal(exportBadData.kind, 'error');
+  assert.match(exportBadData.text, /读取台账失败/);
+  assert.ok(!exportBadData.text.includes('没有台账记录'));
+  const query = await badData.tool('ledger_query').execute({});
+  assert.match(query, /读取台账失败/);
+
+  const badExport = makeHarness();
+  await badExport.apply({ exportDir: blocked });
+  badExport.emitUsage('session-abc123', 'deepseek-flash', usage);
+  const exportBadDir = await badExport.command('ledger-export').handler({ rawInput: currentMonth() });
+  assert.equal(exportBadDir.kind, 'error');
+  assert.match(exportBadDir.text, /导出 CSV 失败/);
 });

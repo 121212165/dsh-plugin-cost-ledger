@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tmpdir, homedir } from 'node:os';
 import { join } from 'node:path';
-import { LedgerStore } from '../src/ledger/store.ts';
+import { LedgerStore, expandHome } from '../src/ledger/store.ts';
 import type { LedgerEntryInput } from '../src/ledger/record.ts';
 
 const entry = (at: string): LedgerEntryInput => ({
@@ -73,6 +73,12 @@ test('a ~ data dir expands to the home directory', () => {
   assert.ok(!store.dataDir.startsWith('~'));
 });
 
+test('only a bare ~ or ~/ path expands; ~foo stays literal', () => {
+  assert.equal(expandHome('~foo'), '~foo');
+  assert.equal(expandHome('~'), homedir());
+  assert.equal(expandHome('~/x'), join(homedir(), 'x'));
+});
+
 test('writeCsv creates the export even when the target directory does not exist', () => {
   const { store, dir } = tempStore();
   const target = join(dir, 'exports', 'deep', 'out.csv');
@@ -86,4 +92,13 @@ test('readMonth rejects a malformed month instead of reading arbitrary paths', (
   assert.deepEqual(store.readMonth('../../etc'), []);
   assert.deepEqual(store.readMonth('2026-9'), []);
   rmSync(store.dataDir, { recursive: true, force: true });
+});
+
+test('readMonth reports a file-shaped dataDir instead of pretending the month is empty', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cost-ledger-'));
+  const file = join(dir, 'not-a-dir');
+  writeFileSync(file, 'x', 'utf8');
+  const store = new LedgerStore(file);
+  assert.throws(() => store.readMonth('2026-09'), /dataDir 不是目录/);
+  rmSync(dir, { recursive: true, force: true });
 });

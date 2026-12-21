@@ -9,9 +9,7 @@
         accounting: own   # own | assume-price-aware (price-aware mounted and owns accounting)
         # dataDir: ~/.dsh/cost-ledger   # default; one JSONL file per month
         # exportDir: ~/Desktop          # where /ledger-export writes CSV (default: dataDir)
-        currency: auto     # auto | CNY | USD
         holidays: []       # Beijing YYYY-MM-DD dates billed at off-peak
-        reportMonths: 3    # months /ledger walks back for the comparison
         # Relay / reseller pricing, same shape as price-aware.prices:
         prices: []
         #  - id: jiyuan/deepseek-v4-flash
