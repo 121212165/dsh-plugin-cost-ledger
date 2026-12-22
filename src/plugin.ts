@@ -34,9 +34,14 @@ export const name = 'cost-ledger';
  * catalog to siblings via cordis `provide` — a profile that also mounts
  * price-aware resolves its unknown models against this sheet without extra
  * configuration (single direction, per plan 2.3).
+ *
+ * Do NOT export a static `provide = ['pricing-catalog']` metadata array here:
+ * combined with the runtime `ctx.provide(...)` below it makes the whole host
+ * hang during profile boot on dsh 0.2.2-rc.1 before any HTTP request is served
+ * (removing either side boots; runtime `ctx.provide` alone is sufficient for
+ * cordis 4 and live-verified).
  */
 export const inject = ['commands', 'llm', 'sessions', 'tools'];
-export const provide = ['pricing-catalog'];
 
 export interface Config extends CostLedgerConfig {}
 
@@ -125,11 +130,19 @@ export function apply(ctx: Context, config: Config): void {
   };
 
   const csvMonth = (month: string): string => toCsv(store.readMonth(month));
+  const fsError = (action: string, error: unknown): string =>
+    `${action}：${error instanceof Error ? error.message : String(error)}`;
 
   ctx.commands.register({
     name: 'ledger',
     description: '本月花费台账：总额、按模型/按日分布、对比上月',
-    handler: () => ({ kind: 'success', text: report() }),
+    handler: () => {
+      try {
+        return { kind: 'success', text: report() };
+      } catch (error) {
+        return { kind: 'error', text: fsError(`读取台账失败（dataDir: ${store.dataDir}）`, error) };
+      }
+    },
   });
 
   ctx.commands.register({
@@ -141,10 +154,19 @@ export function apply(ctx: Context, config: Config): void {
       if (!/^\d{4}-\d{2}$/.test(argument)) {
         return { kind: 'error', text: `月份格式是 YYYY-MM，收到: ${argument}` };
       }
-      const records = store.readMonth(argument);
+      let records;
+      try {
+        records = store.readMonth(argument);
+      } catch (error) {
+        return { kind: 'error', text: fsError(`读取台账失败（dataDir: ${store.dataDir}）`, error) };
+      }
       if (!records.length) return { kind: 'error', text: `${argument} 没有台账记录` };
       const file = join(exportDir, `cost-ledger-${argument}.csv`);
-      store.writeCsv(file, csvMonth(argument));
+      try {
+        store.writeCsv(file, csvMonth(argument));
+      } catch (error) {
+        return { kind: 'error', text: fsError(`导出 CSV 失败（exportDir: ${exportDir}）`, error) };
+      }
       return { kind: 'success', text: `已导出 ${records.length} 条记录 -> ${file}` };
     },
   });
@@ -166,7 +188,11 @@ export function apply(ctx: Context, config: Config): void {
         rawInput: value,
       }),
       async execute() {
-        return report();
+        try {
+          return report();
+        } catch (error) {
+          return fsError(`读取台账失败（dataDir: ${store.dataDir}）`, error);
+        }
       },
     }),
   );

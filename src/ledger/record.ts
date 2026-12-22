@@ -86,6 +86,10 @@ export function parseRecordLine(line: string): LedgerRecord | null {
   if (typeof value.sessionId !== 'string' || typeof value.at !== 'string') return null;
   if (Number.isNaN(Date.parse(value.at))) return null;
   if (typeof value.modelId !== 'string' || typeof value.pricedAs !== 'string' || typeof value.currency !== 'string') return null;
+  for (const key of ['turn', 'step', 'reasoningTokens'] as const) {
+    const n = value[key];
+    if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) return null;
+  }
   if (typeof value.costMicros !== 'number' || !Number.isFinite(value.costMicros) || value.costMicros < 0) return null;
   if (!isRecord(value.buckets)) return null;
   for (const key of VALID_BUCKET_KEYS) {

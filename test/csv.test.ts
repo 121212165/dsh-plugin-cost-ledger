@@ -44,3 +44,14 @@ test('empty input yields header only', () => {
   const csv = toCsv([]);
   assert.equal(csv.replace(/^\uFEFF/, '').trimEnd().split('\r\n').length, 1);
 });
+
+test('cells that look like spreadsheet formulas are neutralized', () => {
+  const csv = toCsv([
+    { ...record, sessionId: '=cmd|calc!A0' },
+    { ...record, modelId: '+SUM(A1)', pricedAs: '@SUM(A1)' },
+  ]);
+  assert.ok(csv.includes("'=cmd|calc!A0"));
+  assert.ok(csv.includes("'+SUM(A1)"));
+  assert.ok(csv.includes("'@SUM(A1)"));
+  assert.ok(!csv.includes(',=cmd'));
+});

@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, appendFileSync, existsSync, readdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, appendFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { writeFileAtomic } from '@dsh-family/kit';
@@ -36,6 +36,7 @@ export class LedgerStore {
     const records: LedgerRecord[] = [];
     let skipped = 0;
     if (!existsSync(this.dataDir)) return { records, skipped };
+    assertDirectory(this.dataDir);
     for (const name of readdirSorted(this.dataDir)) {
       if (!/^ledger-\d{4}-\d{2}\.jsonl$/.test(name)) continue;
       const result = parseJsonl(readFileSync(join(this.dataDir, name), 'utf8'));
@@ -47,6 +48,7 @@ export class LedgerStore {
 
   readMonth(month: string): LedgerRecord[] {
     if (!/^\d{4}-\d{2}$/.test(month)) return [];
+    assertDirectory(this.dataDir);
     const file = join(this.dataDir, `ledger-${month}.jsonl`);
     if (!existsSync(file)) return [];
     return parseJsonl(readFileSync(file, 'utf8')).records;
@@ -59,7 +61,15 @@ export class LedgerStore {
 }
 
 export function expandHome(dir: string): string {
-  return dir.startsWith('~') ? join(homedir(), dir.slice(1)) : dir;
+  if (dir === '~') return homedir();
+  if (dir.startsWith('~/') || dir.startsWith('~\\')) return join(homedir(), dir.slice(2));
+  return dir;
+}
+
+function assertDirectory(dir: string): void {
+  if (existsSync(dir) && !statSync(dir).isDirectory()) {
+    throw new Error(`dataDir 不是目录: ${dir}`);
+  }
 }
 
 function readdirSorted(dir: string): string[] {
